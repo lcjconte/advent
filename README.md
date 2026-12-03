@@ -4,6 +4,9 @@ Minimalist digital advent calendar: one Cloudflare Worker and one R2 bucket.
 - Door `n` opens on 1–24 December (`YEAR` in `wrangler.toml`), by the date where the viewer is. The browser reports its time zone in a `tz` cookie; until it does, Cloudflare's IP-based guess is used. The date is checked on the server, so nobody can open a door before its date has started somewhere on Earth.
 - Content lives in R2 as `doors/<n>.txt` and `doors/<n>.img` (a JPEG or PNG; its type is stored with it). Both are optional. Uploads show up immediately, with no redeploy.
 - Access needs a shared secret. `/?k=SECRET` sets an HttpOnly cookie, valid 60 days, and redirects to `/`.
+- The grid is 5 × 5: doors in red, green and cream, with door 24 gold and twice as wide. Door pages link to the previous and next open doors.
+- Doors that are available but not yet opened wobble; locked doors are dimmed, and opened doors show as empty frames. Each browser keeps its own record in an `opened` cookie (a bitmask of door numbers), set when a door with content is viewed. Reduce motion turns the wobble off.
+- Headings use Mountains of Christmas (bold, Latin subset, Apache 2.0) and door numbers use Fredoka (bold, digits 0–9 only, OFL). Both fonts and their licences are in `src/fonts/`; they are bundled into the Worker and served from `/fonts/`, so no request goes to Google.
 - Snow falls on the door grid and builds up into a bank at the bottom of the screen. Door pages have no snow.
 
 ## Setup (once)

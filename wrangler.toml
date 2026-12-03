@@ -8,3 +8,9 @@ YEAR = "2026"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "advent"
+
+# Bundle font files with the Worker; importing one gives an ArrayBuffer.
+[[rules]]
+type = "Data"
+globs = ["**/*.woff2"]
+fallthrough = true
