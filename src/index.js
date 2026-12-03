@@ -1,13 +1,25 @@
-const TZ = "Europe/Berlin";
 const ORDER = [7,19,2,14,23,5,11,1,17,9,21,3,15,24,8,12,20,6,16,4,22,10,18,13];
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 60; // 60 days
 
+// The viewer's time zone: what their browser reported (tz cookie), else
+// Cloudflare's guess from their IP, else UTC. Spoofing it can only gain what
+// is already true somewhere on Earth: at most about a day.
+function viewerTimeZone(req) {
+  let fromCookie = null;
+  try { fromCookie = decodeURIComponent(cookieValue(req, "tz") || ""); } catch {}
+  for (const tz of [fromCookie, req.cf?.timezone]) {
+    if (!tz) continue;
+    try { new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } catch {}
+  }
+  return "UTC";
+}
+
 // Highest door number that may be opened right now (0 = none).
-function unlocked(env) {
+function unlocked(env, tz) {
   if (env.FORCE_DAY) return Math.min(+env.FORCE_DAY, 24); // local testing only
   const [y, m, d] = new Intl.DateTimeFormat("en-CA", {
-    timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
   }).format(new Date()).split("-").map(Number);
   const year = +env.YEAR;
   if (y > year) return 24;
@@ -95,8 +107,19 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
 }
 </script>`;
 
-const page = (title, body) => new Response(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+// Tell the server the browser's time zone; reload once if the page was
+// rendered for a different one.
+const TZ_SYNC = tz => `<script>
+(() => {
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz || tz === ${JSON.stringify(tz).replace(/</g, "\\u003c")}) return;
+  document.cookie = "tz=" + encodeURIComponent(tz) + "; Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax; Secure";
+  if (!sessionStorage.getItem("tz-reloaded")) { sessionStorage.setItem("tz-reloaded", 1); location.reload(); }
+})();
+</script>`;
+
+const page = (title, body, tz) => new Response(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8">${TZ_SYNC(tz)}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>${title}</title>
 <style>
@@ -133,13 +156,14 @@ export default {
     if (!safeEqual(cookieValue(req, "k"), env.SECRET))
       return text("Ask the family for the link 🎄", 403);
 
-    const open = unlocked(env);
+    const tz = viewerTimeZone(req);
+    const open = unlocked(env, tz);
 
     if (url.pathname === "/") {
       const doors = ORDER.map(n => n <= open
         ? `<a class="d" href="/door/${n}">${n}</a>`
         : `<div class="d locked">${n}</div>`).join("");
-      return page("Advent", `<h1>🎄 Advent ${esc(env.YEAR)}</h1><div class="grid">${doors}</div>${SNOW}`);
+      return page("Advent", `<h1>🎄 Advent ${esc(env.YEAR)}</h1><div class="grid">${doors}</div>${SNOW}`, tz);
     }
 
     const m = url.pathname.match(/^\/(door|img)\/(\d{1,2})$/);
@@ -166,6 +190,6 @@ export default {
     const body = txt ? esc(await txt.text()) : "Still being wrapped… check back later 🎁";
     return page(`Door ${n}`, `<h1>Door ${n}</h1>
       ${img ? `<img src="/img/${n}?v=${img.etag}" alt="">` : ""}
-      <p>${body}</p><a href="/">← all doors</a>`);
+      <p>${body}</p><a href="/">← all doors</a>`, tz);
   },
 };

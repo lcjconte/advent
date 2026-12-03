@@ -1,0 +1,15 @@
+{
+  "name": "advent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "node scripts/deploy.mjs",
+    "sync": "node scripts/sync-doors.mjs",
+    "sync:local": "node scripts/sync-doors.mjs --local",
+    "preview": "node scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
